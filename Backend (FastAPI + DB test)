@@ -1,0 +1,89 @@
+CREATE TABLE ai_products (
+    id SERIAL PRIMARY KEY,
+    wp_product_id INTEGER NOT NULL,
+    vendor_id INTEGER NOT NULL,
+    sku VARCHAR(100) NOT NULL,
+    name VARCHAR(255),
+    category VARCHAR(255),
+    country_of_origin VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(wp_product_id)
+);
+CREATE INDEX idx_ai_products_vendor ON ai_products(vendor_id);
+CREATE INDEX idx_ai_products_sku ON ai_products(sku);
+
+CREATE TABLE ai_orders (
+    id SERIAL PRIMARY KEY,
+    wp_order_id INTEGER NOT NULL,
+    order_date TIMESTAMP NOT NULL,
+    product_id INTEGER NOT NULL REFERENCES ai_products(id),
+    vendor_id INTEGER NOT NULL,
+    qty NUMERIC(12,2) NOT NULL,
+    unit_price NUMERIC(12,2),
+    currency VARCHAR(10),
+    market VARCHAR(10),
+    channel VARCHAR(50),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX idx_ai_orders_product_date ON ai_orders(product_id, order_date);
+CREATE INDEX idx_ai_orders_vendor_date ON ai_orders(vendor_id, order_date);
+
+CREATE TABLE ai_inventory (
+    id SERIAL PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES ai_products(id),
+    vendor_id INTEGER NOT NULL,
+    warehouse_code VARCHAR(50) DEFAULT 'MAIN',
+    stock_on_hand NUMERIC(12,2) NOT NULL DEFAULT 0,
+    safety_stock NUMERIC(12,2),
+    avg_lead_time_days INTEGER,
+    last_updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(product_id, warehouse_code)
+);
+CREATE INDEX idx_ai_inventory_product ON ai_inventory(product_id);
+CREATE INDEX idx_ai_inventory_vendor ON ai_inventory(vendor_id);
+
+CREATE TABLE ai_forecasts (
+    id SERIAL PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES ai_products(id),
+    vendor_id INTEGER NOT NULL,
+    run_date DATE NOT NULL,
+    period_start DATE NOT NULL,
+    period_end DATE NOT NULL,
+    granularity VARCHAR(10) DEFAULT 'month',
+    forecast_qty NUMERIC(12,2) NOT NULL,
+    lower_ci NUMERIC(12,2),
+    upper_ci NUMERIC(12,2),
+    model_version VARCHAR(50)
+);
+CREATE INDEX idx_ai_forecasts_product_period ON ai_forecasts(product_id, period_start);
+CREATE INDEX idx_ai_forecasts_vendor_run ON ai_forecasts(vendor_id, run_date);
+
+CREATE TABLE ai_recommendations (
+    id SERIAL PRIMARY KEY,
+    product_id INTEGER NOT NULL REFERENCES ai_products(id),
+    vendor_id INTEGER NOT NULL,
+    as_of_date DATE NOT NULL,
+    current_stock NUMERIC(12,2),
+    forecast_period_start DATE,
+    forecast_period_end DATE,
+    forecast_demand NUMERIC(12,2),
+    recommended_order_qty NUMERIC(12,2),
+    stockout_risk_score NUMERIC(3,2),
+    overstock_risk_score NUMERIC(3,2),
+    note VARCHAR(255),
+    UNIQUE(product_id, as_of_date)
+);
+CREATE INDEX idx_ai_recommendations_vendor_date ON ai_recommendations(vendor_id, as_of_date);
+
+CREATE TABLE ai_external_signals (
+    id SERIAL PRIMARY KEY,
+    date DATE NOT NULL,
+    category VARCHAR(100),
+    export_volume NUMERIC(14,2),
+    import_volume NUMERIC(14,2),
+    fx_cad_vnd NUMERIC(10,4),
+    holiday_index NUMERIC(3,2),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(date, category)
+);
